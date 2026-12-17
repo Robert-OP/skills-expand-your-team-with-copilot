@@ -363,6 +363,30 @@ document.addEventListener("DOMContentLoaded", () => {
     return "academic";
   }
 
+  async function copyShareLink(url, button) {
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch (error) {
+      const textArea = document.createElement("textarea");
+      textArea.value = url;
+      textArea.style.position = "fixed";
+      textArea.style.opacity = "0";
+      document.body.appendChild(textArea);
+      textArea.select();
+      document.execCommand("copy");
+      textArea.remove();
+    }
+
+    const originalText = button.textContent;
+    button.textContent = "✓";
+    button.setAttribute("title", "Link copied");
+    showMessage("Activity link copied!", "success");
+    window.setTimeout(() => {
+      button.textContent = originalText;
+      button.setAttribute("title", "Copy link");
+    }, 1500);
+  }
+
   // Function to fetch activities from API with optional day and time filters
   async function fetchActivities() {
     // Show loading skeletons first
@@ -498,6 +522,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Format the schedule using the new helper function
     const formattedSchedule = formatSchedule(details);
+    const activityUrl = `${window.location.origin}${window.location.pathname}#activity-${encodeURIComponent(name)}`;
+    const shareText = `Join ${name} at Mergington High School. ${formattedSchedule}`;
 
     // Create activity tag
     const tagHtml = `
@@ -552,6 +578,17 @@ document.addEventListener("DOMContentLoaded", () => {
             .join("")}
         </ul>
       </div>
+      <div class="share-actions" aria-label="Share ${name}">
+        <span class="share-label">Share</span>
+        <button class="share-button native-share" type="button" title="Share activity" aria-label="Share ${name}" data-url="${encodeURIComponent(activityUrl)}" data-text="${encodeURIComponent(shareText)}">
+          ↗
+        </button>
+        <a class="share-button" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(activityUrl)}" target="_blank" rel="noopener noreferrer" title="Share on Facebook" aria-label="Share ${name} on Facebook">f</a>
+        <a class="share-button" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(activityUrl)}" target="_blank" rel="noopener noreferrer" title="Share on X" aria-label="Share ${name} on X">X</a>
+        <button class="share-button copy-share" type="button" title="Copy link" aria-label="Copy link for ${name}" data-url="${encodeURIComponent(activityUrl)}">
+          ⧉
+        </button>
+      </div>
       <div class="activity-card-actions">
         ${
           currentUser
@@ -586,6 +623,28 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       }
     }
+
+    const nativeShareButton = activityCard.querySelector(".native-share");
+    nativeShareButton.addEventListener("click", async () => {
+      const url = decodeURIComponent(nativeShareButton.dataset.url);
+      const text = decodeURIComponent(nativeShareButton.dataset.text);
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: name, text, url });
+        } catch (error) {
+          if (error.name !== "AbortError") {
+            showMessage("Unable to open the share menu.", "error");
+          }
+        }
+      } else {
+        await copyShareLink(url, nativeShareButton);
+      }
+    });
+
+    const copyButton = activityCard.querySelector(".copy-share");
+    copyButton.addEventListener("click", () => {
+      copyShareLink(decodeURIComponent(copyButton.dataset.url), copyButton);
+    });
 
     activitiesList.appendChild(activityCard);
   }
